@@ -1,0 +1,37 @@
+# 청미프 스캐너 설정 (라즈베리파이에서 사용)
+# 장치를 바꾸거나 실측값이 나오면 이 파일만 고치면 됨
+
+lidar:
+  port: /dev/ttyUSB0        # ls -l /dev/ttyUSB* 로 확인
+  baudrate: 115200          # RPLIDAR A1
+  clockwise: true           # A1은 위에서 볼 때 시계방향으로 각도가 증가함
+
+stepper:                    # 28BYJ-48 + ULN2003 드라이버 보드
+  pins: [17, 18, 27, 22]    # ULN2003 IN1, IN2, IN3, IN4 에 연결한 GPIO 번호 (BCM)
+  steps_per_rev: 4096       # 하프스텝 기준 출력축 1바퀴 스텝 수 (실제 약 4076)
+  gear_ratio: 1.0           # 모터와 틸트축 사이에 기어가 있으면 (틸트축 1바퀴당 모터 회전수)
+  step_delay_s: 0.002       # 스텝 간격. 너무 짧으면 탈조(스텝 누락). 1.5ms 아래로 내리지 말 것
+  invert: false             # 각도가 반대로 움직이면 true
+  hold_during_scan: true    # 측정 중 코일에 전류 유지 (라이다 무게로 처지는 것 방지)
+
+sweep:
+  start_deg: 0              # 스캔 시작 기울기 (켜기 전에 장치를 이 각도에 맞춰두기)
+  end_deg: 90
+  step_deg: 2               # 몇 도마다 한 장씩 찍을지
+  settle_s: 0.4             # 모터 멈춘 뒤 흔들림 가라앉을 때까지 기다리는 시간
+  backlash_deg: 3           # 기어 유격 보정: 항상 같은 방향에서 목표 각도로 들어가게 함
+
+slice:                      # 기울기 한 각도에서 한 장 찍는 방법
+  scans_per_slice: 8        # 몇 바퀴 측정해서 합칠지 (많을수록 정확, 느림)
+  skip_first: 1             # 측정 시작 직후 잘린 바퀴 버리기
+  bin_deg: 1.0              # 이 각도 간격마다 거리값 중앙값 1개만 남김
+  min_dist_mm: 150          # 너무 가까운 점(장치 자체, 손 등) 버림
+  max_dist_mm: 12000        # A1 최대 측정 거리
+
+geometry:                   # 3D 변환에 쓰는 장착 치수 (자로 재서 넣기)
+  lidar_height_mm: 0        # 틸트 회전축에서 라이다 회전 중심까지 거리 (라이다 윗방향)
+  axis_yaw_deg: 0           # 라이다 0° 방향(본체 삼각형 표시)과 틸트 회전축이 이루는 각도
+  tripod_height_mm: 0       # 바닥에서 틸트 회전축까지 높이 (0이면 장치 위치가 원점)
+
+output:
+  dir: data

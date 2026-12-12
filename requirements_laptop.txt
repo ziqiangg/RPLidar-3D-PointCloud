@@ -1,13 +1,7 @@
-# Laptop Requirements
-# Full GUI and visualization dependencies
-
-# MQTT communication
-paho-mqtt
-
-# 3D visualization and processing
-open3d==0.19.0
+# 노트북용 (보기 + 합치기). open3d는 Python 3.10~3.12 권장
 numpy
-opencv-python
-
-# Configuration file parsing
+scipy        # 2D 지도(slam2d.py)
+matplotlib
 pyyaml
+scikit-learn # AI 품질 검사(quality.py). 설치가 안 되면 규칙으로만 검사
+open3d       # 3D 보기/합치기 (2D 지도만 할 거면 없어도 됨)

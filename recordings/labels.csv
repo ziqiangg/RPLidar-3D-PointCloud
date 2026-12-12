@@ -1,0 +1,4 @@
+recording,start_s,end_s,kind,source
+walk03,0,4.5,높이 바뀜 (들어 올림),LOG 2026-12-10 / recordings/README.md
+walk11,0,9999,기울여 찍음 (2D 불가),LOG 2026-12-10
+walk18,0,9999,기울여 찍음 (2D 불가),LOG 2026-12-11

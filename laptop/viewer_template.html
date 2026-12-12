@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{TITLE}}</title>
+<meta name="claude:search" content="라이다로 스캔한 3D 점 구름을 손가락이나 마우스로 돌려 보는 뷰어. 높이에 따라 색이 바뀌고, 천장을 잘라내 안쪽을 보거나 점 크기를 바꿀 수 있다. 걸어간 경로가 검은 선으로 표시된다. 포인트클라우드 뷰어, 3D 맵.">
+<style>
+/* VOICE 실험 노트처럼 담백하게. IDEA 측량 도면 위에 놓인 스캔 모형. PICTURE 화면을 채우는 3D 점 구름. COLOUR 흰 바탕, 높이 무지개(turbo), 검은 경로. TYPE Pretendard 계열 시스템 글꼴. LAYOUT 위 제목 한 줄, 큰 3D, 아래 조절. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15181c,#e8eaed);--mute:light-dark(#5b636d,#9aa3ad);--line:light-dark(#e3e6ea,#2a2f35);--panel:light-dark(#f4f6f8,#1b1f24)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{padding:18px max(4vw,16px) 8px}
+h1{margin:0;font-size:clamp(22px,3vw,30px);line-height:1.15;font-weight:650;text-wrap:balance}
+header p{margin:6px 0 0;color:var(--mute);font-size:14px;max-width:70ch}
+#view{position:relative;height:min(68vh,640px);min-height:340px;margin:8px max(4vw,16px);border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel);touch-action:none}
+#view canvas{display:block;width:100%;height:100%}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px}
+#hint{position:absolute;left:10px;bottom:8px;font-size:12px;color:var(--mute);background:color-mix(in srgb,var(--panel) 80%,transparent);padding:3px 8px;border-radius:6px;pointer-events:none}
+#legend{position:absolute;right:10px;top:10px;font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px;background:color-mix(in srgb,var(--panel) 80%,transparent);padding:4px 8px;border-radius:6px}
+#legend i{display:block;width:90px;height:8px;border-radius:4px;background:linear-gradient(90deg,#30123b,#4686fb,#1ae4b6,#a2fc3c,#fabb39,#e4460a,#7a0403)}
+</style>
+<header><h1>{{TITLE}}</h1>
+<p>{{DESC}}</p></header>
+<div id="view"><div id="load">3D 불러오는 중…</div><div id="legend">0m <i></i> {{TOPZ}}m</div><div id="hint">드래그: 돌리기 · 두 손가락/휠: 확대 · 오른쪽 드래그: 이동</div></div>
+<style>
+.ctl{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:6px max(4vw,16px) 22px;font-size:14px}
+.ctl label{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.ctl input[type=range]{width:160px;accent-color:#e4460a}
+.ctl button{font:inherit;font-size:14px;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.ctl button:focus-visible,.ctl input:focus-visible{outline:2px solid #4686fb;outline-offset:2px}
+.ctl output{font-variant-numeric:tabular-nums;min-width:3.5em;color:var(--mute)}
+.note{padding:0 max(4vw,16px) 28px;color:var(--mute);font-size:13px;max-width:80ch}
+</style>
+<div class="ctl">
+<label>위에서 자르기 <input id="cut" type="range" min="0.3" max="{{CUTMAX}}" step="0.05" value="{{CUTMAX}}"><output id="cutv">{{CUTMAX}}m</output></label>
+<label>점 크기 <input id="size" type="range" min="1" max="6" step="0.5" value="2"><output id="sizev">2</output></label>
+<label><input id="showPath" type="checkbox" checked> 걸은 경로</label>
+<label><input id="showMap" type="checkbox" checked> 바닥에 2D 지도</label>
+<button id="top">위에서 보기</button><button id="reset">처음 시점</button>
+</div>
+<p class="note">{{NOTE}}</p>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>const PTS="{{PTS}}";const PATH="{{PATH}}";const MAP="{{MAP}}";const TOPZ={{TOPZ}};</script>
+<script>
+{
+const view=document.getElementById('view'), load=document.getElementById('load');
+function dec(b){const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return new Int16Array(u.buffer)}
+function turbo(t){t=Math.min(1,Math.max(0,t));const r=Math.max(0,Math.min(1,0.1357+t*(4.5974-t*(42.3277-t*(130.5887-t*(150.5666-t*58.1375)))))),g=Math.max(0,Math.min(1,0.0914+t*(2.1856+t*(4.8052-t*(14.0195-t*(4.2109+t*2.7747)))))),b=Math.max(0,Math.min(1,0.1067+t*(12.5925-t*(60.1097-t*(109.0745-t*(88.5066-t*26.8183))))));return [r,g,b]}
+if(!window.THREE){load.textContent='3D 라이브러리를 불러오지 못했어요. 새로고침해 보세요.';}
+else{
+const raw=dec(PTS), n=raw.length/3;
+const pos=new Float32Array(n*3), col=new Float32Array(n*3);
+let cx=0,cy=0;
+for(let i=0;i<n;i++){cx+=raw[3*i];cy+=raw[3*i+1]}cx/=n*100;cy/=n*100;
+for(let i=0;i<n;i++){const x=raw[3*i]/100-cx,y=raw[3*i+1]/100-cy,z=raw[3*i+2]/100;
+ pos[3*i]=x;pos[3*i+1]=z;pos[3*i+2]=-y;const c=turbo(z/TOPZ);col[3*i]=c[0];col[3*i+1]=c[1];col[3*i+2]=c[2]}
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(50,1,0.05,200);
+const ren=new THREE.WebGLRenderer({antialias:true,alpha:true});
+ren.setPixelRatio(Math.min(2,window.devicePixelRatio||1));ren.localClippingEnabled=true;
+view.insertBefore(ren.domElement,view.firstChild);load.remove();
+const cut=new THREE.Plane(new THREE.Vector3(0,-1,0),+document.getElementById("cut").value);
+const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));
+const mat=new THREE.PointsMaterial({size:2,sizeAttenuation:false,vertexColors:true,clippingPlanes:[cut]});
+scene.add(new THREE.Points(g,mat));
+const pr=dec(PATH),pv=[];for(let i=0;i<pr.length/2;i++)pv.push(new THREE.Vector3(pr[2*i]/100-cx,0.03,-(pr[2*i+1]/100-cy)));
+const pathLine=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pv),new THREE.LineBasicMaterial({color:0x111111}));scene.add(pathLine);
+let mapPts=null;if(MAP){const mr=dec(MAP),mp=new Float32Array(mr.length/2*3);for(let i=0;i<mr.length/2;i++){mp[3*i]=mr[2*i]/100-cx;mp[3*i+1]=0.01;mp[3*i+2]=-(mr[2*i+1]/100-cy)}
+ const mg=new THREE.BufferGeometry();mg.setAttribute('position',new THREE.BufferAttribute(mp,3));mapPts=new THREE.Points(mg,new THREE.PointsMaterial({size:2,sizeAttenuation:false,color:0x555555}));scene.add(mapPts)}
+const grid=new THREE.GridHelper(16,16,0x888888,0x888888);grid.material.opacity=0.18;grid.material.transparent=true;scene.add(grid);
+const ctl=new THREE.OrbitControls(cam,ren.domElement);ctl.enableDamping=true;ctl.target.set(0,1,0);
+function home(){cam.position.set(7,7,9);ctl.target.set(0,1,0);ctl.update()}
+function topView(){cam.position.set(0,16,0.01);ctl.target.set(0,0,0);ctl.update()}
+home();
+function size(){const w=view.clientWidth,h=view.clientHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+const ro=new ResizeObserver(size);ro.observe(view);size();
+(function loop(){requestAnimationFrame(loop);ctl.update();ren.render(scene,cam)})();
+const $=id=>document.getElementById(id);
+$('cut').addEventListener('input',e=>{cut.constant=+e.target.value;$('cutv').textContent=(+e.target.value).toFixed(2)+'m'});
+$('size').addEventListener('input',e=>{mat.size=+e.target.value;$('sizev').textContent=e.target.value});
+$('showPath').addEventListener('change',e=>{pathLine.visible=e.target.checked});
+$('showMap').addEventListener('change',e=>{if(mapPts)mapPts.visible=e.target.checked});
+$('top').addEventListener('click',topView);$('reset').addEventListener('click',home);
+}
+}
+</script>
+</body></html>

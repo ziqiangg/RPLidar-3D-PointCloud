@@ -1,0 +1,8 @@
+recording,scans,rule,ai,both,labeled,rule_recall,ai_recall,trained_on
+walk03,294,5,171,5,22,0.0,0.318,walk10+walk17
+walk05,201,60,113,60,,,,walk10+walk17
+walk08,442,6,38,5,,,,walk10+walk17
+walk10,419,18,60,18,,,,walk17
+walk11,413,236,301,225,413,0.571,0.729,walk10+walk17
+walk17,400,1,0,0,,,,walk10
+walk18,452,59,123,53,452,0.131,0.272,walk10+walk17
